@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pemeriksa Keputusan Prioritas Uji</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Pemeriksa Keputusan Prioritas Uji</h1>
+    <p>Tentukan modul yang diuji lebih dulu, lalu lihat seberapa tahan keputusan itu.</p>
+  </div>
+  <div class="bar">
+    <label class="inline">Mulai dari
+      <select id="sample">
+        <option value="">Pilih…</option>
+        <option value="blank">Proyek kosong</option>
+        <option value="wms">Contoh: WMS manufaktur</option>
+        <option value="web">Contoh: toko online</option>
+      </select>
+    </label>
+    <button type="button" id="open">Buka file</button>
+    <button type="button" id="save">Simpan file</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </div>
+</header>
+
+<div id="notice" class="notice" role="status" hidden>
+  <span id="notice-text"></span>
+  <button type="button" id="undo">Urungkan</button>
+</div>
+
+<main>
+  <section>
+    <label class="field">Nama proyek <input id="title" type="text" autocomplete="off"></label>
+  </section>
+
+  <nav class="views" aria-label="Bagian">
+    <a href="#modul">Prioritas modul</a>
+    <a href="#fmea">Risiko (FMEA)</a>
+    <a href="#kombinasi">Kombinasi uji</a>
+  </nav>
+
+  <div data-view="modul">
+  <section aria-labelledby="h-criteria">
+    <h2 id="h-criteria">1. Kriteria risiko</h2>
+    <p class="hint">Pakai 2 sampai 10 kriteria yang tidak tumpang tindih, supaya risiko yang sama tidak terhitung dua kali. Aturan kritis membuat modul selalu masuk prioritas Tinggi bila skornya di kriteria itu mencapai batas, berapa pun skor totalnya.</p>
+    <ol id="criteria" class="list"></ol>
+    <button type="button" id="add-criterion">Tambah kriteria</button>
+  </section>
+
+  <section aria-labelledby="h-pairs">
+    <h2 id="h-pairs">2. Bandingkan kriteria</h2>
+    <p id="pairs-progress" class="hint" role="status"></p>
+    <div id="pairs"></div>
+    <div id="consistency"></div>
+  </section>
+
+  <section aria-labelledby="h-modules">
+    <h2 id="h-modules">3. Skor modul</h2>
+    <p class="hint">Skor 1 berarti risiko rendah, 5 berarti risiko tinggi. Bila ada, ambil skor peluang gagal dari riwayat defect.</p>
+    <div class="scroll"><table id="modules"></table></div>
+    <button type="button" id="add-module">Tambah modul</button>
+  </section>
+
+  <section aria-labelledby="h-result">
+    <h2 id="h-result">4. Prioritas uji</h2>
+    <div class="bar">
+      <label class="inline">Tinggi mulai dari <input id="th-high" type="number" min="1" max="5" step="0.1"></label>
+      <label class="inline">Sedang mulai dari <input id="th-medium" type="number" min="1" max="5" step="0.1"></label>
+    </div>
+    <div id="ranking"></div>
+  </section>
+
+  <section aria-labelledby="h-sens">
+    <h2 id="h-sens">5. Ketahanan keputusan</h2>
+    <div id="sensitivity"></div>
+  </section>
+
+  <div class="after">
+    <button type="button" id="export-csv">Unduh CSV prioritas modul</button>
+  </div>
+  </div>
+
+  <div data-view="fmea" hidden>
+  <section aria-labelledby="h-fpairs">
+    <h2 id="h-fpairs">1. Bandingkan Severity, Occurrence, dan Detection</h2>
+    <p class="hint">Severity adalah besarnya dampak, Occurrence peluang terjadi, dan Detection tingkat sulitnya terdeteksi.</p>
+    <p id="fpairs-progress" class="hint" role="status"></p>
+    <div id="fpairs"></div>
+    <div id="fconsistency"></div>
+  </section>
+  <section aria-labelledby="h-failures">
+    <h2 id="h-failures">2. Daftar cara gagal</h2>
+    <p class="hint">Beri skor 1 sampai 10. Untuk Detection, 10 berarti hampir pasti lolos tanpa terdeteksi.</p>
+    <div class="scroll"><table id="failures"></table></div>
+    <button type="button" id="add-failure">Tambah cara gagal</button>
+  </section>
+  <section aria-labelledby="h-evidence">
+    <h2 id="h-evidence">3. Hasil uji (opsional)</h2>
+    <p>Isi berapa kali tiap risiko diuji dan berapa kali gagal. Occurrence lalu diperbarui: makin banyak uji, makin besar pengaruh datanya dibanding perkiraan awal.</p>
+    <p class="hint">Pakai jumlah kumulatif sejak awal dan biarkan skor Occurrence di langkah 2 tetap sebagai perkiraan awal. Hitung hanya uji yang benar-benar bisa memicu risiko itu.</p>
+    <label class="inline">Perkiraan awal setara <input id="strength" type="number" min="1" max="1000000" step="1"> kali uji</label>
+    <div class="scroll"><table id="evidence"></table></div>
+    <p class="hint">Occurrence dibaca sebagai peluang gagal: O = 4 berarti sekitar 40%. Kegagalan saat uji belum tentu sesering kegagalan di produksi, jadi pakai hasilnya untuk mengurutkan, bukan sebagai peluang sebenarnya.</p>
+  </section>
+  <section aria-labelledby="h-frank">
+    <h2 id="h-frank">4. Peringkat risiko</h2>
+    <label class="inline">Selalu dahulukan Severity
+      <select id="critical-severity">
+        <option value="">Tidak dipakai</option>
+        <option value="10">10</option>
+        <option value="9">9 ke atas</option>
+        <option value="8">8 ke atas</option>
+        <option value="7">7 ke atas</option>
+      </select>
+    </label>
+    <div id="franking"></div>
+  </section>
+  <div class="after">
+    <button type="button" id="export-fmea">Unduh CSV risiko</button>
+  </div>
+  </div>
+
+  <div data-view="kombinasi" hidden>
+  <section aria-labelledby="h-design">
+    <h2 id="h-design">1. Rancangan</h2>
+    <p class="hint">Satu rancangan untuk satu fitur. Setiap pasangan nilai antarparameter akan muncul di minimal satu test case.</p>
+    <div class="bar">
+      <label class="inline" id="design-picker">Rancangan <select id="design"></select></label>
+      <button type="button" id="add-design">Tambah rancangan</button>
+      <button type="button" id="delete-design">Hapus rancangan</button>
+    </div>
+    <div id="design-editor"></div>
+  </section>
+  <section aria-labelledby="h-combos">
+    <h2 id="h-combos">2. Test case</h2>
+    <p class="hint">Bila ada baris yang tidak bisa dijalankan, tambahkan aturan kombinasi mustahil lalu susun ulang. Jangan hapus barisnya, karena pasangan nilai lain di baris itu ikut tidak teruji.</p>
+    <button type="button" id="solve">Susun test case</button>
+    <div id="combos"></div>
+    <button type="button" id="export-combos">Unduh CSV test case</button>
+  </section>
+  </div>
+
+  <section aria-labelledby="h-export">
+    <h2 id="h-export">Rencana uji lengkap</h2>
+    <p id="export-hint" class="hint"></p>
+    <button type="button" id="export-md">Unduh Markdown</button>
+  </section>
+</main>
+<noscript>Tool ini memerlukan JavaScript.</noscript>
+<script src="js/core.js"></script>
+<script src="js/combos.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
